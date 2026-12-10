@@ -11,6 +11,8 @@ public struct AppVitalsConfiguration: Sendable, Equatable {
     public var fpsDropThreshold: Double
     public var isMemoryMonitoringEnabled: Bool
     public var memorySpikeThresholdMB: Double
+    /// Keeps unredacted copies of captured requests in memory so they can be re-sent. Debug builds only.
+    public var isRequestReplayEnabled: Bool
 
     public init(
         isEnabled: Bool = true,
@@ -22,7 +24,8 @@ public struct AppVitalsConfiguration: Sendable, Equatable {
         isFPSMonitoringEnabled: Bool = false,
         fpsDropThreshold: Double = 50.0,
         isMemoryMonitoringEnabled: Bool = false,
-        memorySpikeThresholdMB: Double = 50.0
+        memorySpikeThresholdMB: Double = 50.0,
+        isRequestReplayEnabled: Bool = false
     ) {
         self.isEnabled = isEnabled
         self.isNetworkTrackingEnabled = isNetworkTrackingEnabled
@@ -34,6 +37,7 @@ public struct AppVitalsConfiguration: Sendable, Equatable {
         self.fpsDropThreshold = fpsDropThreshold
         self.isMemoryMonitoringEnabled = isMemoryMonitoringEnabled
         self.memorySpikeThresholdMB = memorySpikeThresholdMB
+        self.isRequestReplayEnabled = isRequestReplayEnabled
     }
 
     public static let production = AppVitalsConfiguration()
@@ -44,7 +48,8 @@ public struct AppVitalsConfiguration: Sendable, Equatable {
         isShakeToDebugEnabled: true,
         slowRequestThreshold: 3.0,
         isFPSMonitoringEnabled: true,
-        isMemoryMonitoringEnabled: true
+        isMemoryMonitoringEnabled: true,
+        isRequestReplayEnabled: true
     )
 
     public static var current: AppVitalsConfiguration {
@@ -73,11 +78,23 @@ public struct AppVitalsLimits: Sendable, Equatable {
 public struct RedactionPolicy: Sendable, Equatable {
     public var redactedHeaderNames: Set<String>
     public var redactedQueryItemNames: Set<String>
+    /// Field names hidden in JSON, form-encoded, multipart, and WebSocket payloads.
+    public var redactedBodyFieldNames: Set<String>
 
-    public init(redactedHeaderNames: Set<String>, redactedQueryItemNames: Set<String>) {
+    public init(
+        redactedHeaderNames: Set<String>,
+        redactedQueryItemNames: Set<String>,
+        redactedBodyFieldNames: Set<String> = RedactionPolicy.defaultBodyFieldNames
+    ) {
         self.redactedHeaderNames = Set(redactedHeaderNames.map { $0.lowercased() })
         self.redactedQueryItemNames = Set(redactedQueryItemNames.map { $0.lowercased() })
+        self.redactedBodyFieldNames = Set(redactedBodyFieldNames.map { $0.lowercased() })
     }
+
+    public static let defaultBodyFieldNames: Set<String> = [
+        "password", "token", "access_token", "accesstoken", "refresh_token", "refreshtoken",
+        "api_key", "apikey", "client_secret", "secret",
+    ]
 
     public static let productionSafe = RedactionPolicy(
         redactedHeaderNames: ["authorization", "cookie", "set-cookie", "x-api-key"],

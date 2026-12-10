@@ -7,6 +7,8 @@ public struct NetworkTransaction: Identifiable, Codable, Equatable, Sendable {
     public var request: NetworkRequestSnapshot
     public var response: NetworkResponseSnapshot?
     public var errorDescription: String?
+    /// The transaction this one re-sent, when it came from request replay.
+    public var replayOf: UUID?
 
     public init(
         id: UUID = UUID(),
@@ -14,7 +16,8 @@ public struct NetworkTransaction: Identifiable, Codable, Equatable, Sendable {
         completedAt: Date? = nil,
         request: NetworkRequestSnapshot,
         response: NetworkResponseSnapshot? = nil,
-        errorDescription: String? = nil
+        errorDescription: String? = nil,
+        replayOf: UUID? = nil
     ) {
         self.id = id
         self.startedAt = startedAt
@@ -22,6 +25,7 @@ public struct NetworkTransaction: Identifiable, Codable, Equatable, Sendable {
         self.request = request
         self.response = response
         self.errorDescription = errorDescription
+        self.replayOf = replayOf
     }
 
     public var duration: TimeInterval? {
@@ -34,12 +38,24 @@ public struct NetworkRequestSnapshot: Codable, Equatable, Sendable {
     public var url: URL
     public var headers: [String: String]
     public var body: Data?
+    /// Size of the body as sent; larger than `body` when the capture limit truncated it.
+    public var bodyByteCount: Int?
 
-    public init(method: String, url: URL, headers: [String: String] = [:], body: Data? = nil) {
+    public init(method: String, url: URL, headers: [String: String] = [:], body: Data? = nil, bodyByteCount: Int? = nil) {
         self.method = method
         self.url = url
         self.headers = headers
         self.body = body
+        self.bodyByteCount = bodyByteCount
+    }
+
+    public var isBodyTruncated: Bool {
+        (bodyByteCount ?? 0) > (body?.count ?? 0)
+    }
+
+    /// Case-insensitive header lookup.
+    public func header(_ name: String) -> String? {
+        headers.first { $0.key.caseInsensitiveCompare(name) == .orderedSame }?.value
     }
 }
 
@@ -52,5 +68,10 @@ public struct NetworkResponseSnapshot: Codable, Equatable, Sendable {
         self.statusCode = statusCode
         self.headers = headers
         self.body = body
+    }
+
+    /// Case-insensitive header lookup.
+    public func header(_ name: String) -> String? {
+        headers.first { $0.key.caseInsensitiveCompare(name) == .orderedSame }?.value
     }
 }

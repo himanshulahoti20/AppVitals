@@ -4,6 +4,7 @@ import SwiftUI
 struct TestRunListView: View {
     let runs: [TestRun]
     let model: AppVitalsConsoleModel
+    @Environment(\.appVitalsTheme) private var theme
 
     var body: some View {
         List(runs) { run in
@@ -12,7 +13,7 @@ struct TestRunListView: View {
             } label: {
                 HStack(spacing: 10) {
                     Image(systemName: icon(run.status))
-                        .foregroundStyle(color(run.status))
+                        .foregroundStyle(color(run.status, theme))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(run.name).font(.callout)
                         Text(run.kind.rawValue.capitalized)
@@ -41,6 +42,7 @@ private struct TestRunDetailView: View {
     let run: TestRun
     let model: AppVitalsConsoleModel
     @State private var report: TestReport?
+    @Environment(\.appVitalsTheme) private var theme
 
     var body: some View {
         List {
@@ -48,7 +50,7 @@ private struct TestRunDetailView: View {
                 LabeledContent("Status", value: run.status.rawValue.capitalized)
                 LabeledContent("Kind", value: run.kind.rawValue.capitalized)
                 if let failure = run.failureMessage {
-                    Text(failure).foregroundStyle(.red).textSelection(.enabled)
+                    Text(failure).foregroundStyle(theme.failure).textSelection(.enabled)
                 }
             }
             if let report {
@@ -99,10 +101,10 @@ private func icon(_ status: TestStatus) -> String {
     }
 }
 
-private func color(_ status: TestStatus) -> Color {
+private func color(_ status: TestStatus, _ theme: AppVitalsTheme) -> Color {
     switch status {
     case .running: .secondary
-    case .passed: .green
-    case .failed: .red
+    case .passed: theme.success
+    case .failed: theme.failure
     }
 }

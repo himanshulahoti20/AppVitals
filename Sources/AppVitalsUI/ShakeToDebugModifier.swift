@@ -6,12 +6,14 @@ public extension View {
     func appVitalsDebugOverlay(
         stores: AppVitalsStores,
         isEnabled: Bool = true,
-        showFloatingBubble: Bool = false
+        showFloatingBubble: Bool = false,
+        theme: AppVitalsTheme? = nil
     ) -> some View {
         modifier(AppVitalsDebugOverlayModifier(
             stores: stores,
             isEnabled: isEnabled,
-            showFloatingBubble: showFloatingBubble
+            showFloatingBubble: showFloatingBubble,
+            theme: theme
         ))
     }
 }
@@ -20,48 +22,70 @@ private struct AppVitalsDebugOverlayModifier: ViewModifier {
     let stores: AppVitalsStores
     let isEnabled: Bool
     let showFloatingBubble: Bool
-    @State private var isPresented = false
+    let theme: AppVitalsTheme?
+    @State private var isSheetPresented = false
+    @State private var isFullScreenPresented = false
+    #if os(iOS)
+        @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #endif
+
+    /// Tablets get the whole screen so the console can show its three-column layout.
+    private func open() {
+        #if os(iOS)
+            guard !isSheetPresented, !isFullScreenPresented else { return }
+            if horizontalSizeClass == .regular {
+                isFullScreenPresented = true
+                return
+            }
+        #endif
+        isSheetPresented = true
+    }
 
     func body(content: Content) -> some View {
         let shakeEnabled = isEnabled && stores.sharedState.isShakeToDebugEnabled
         content
             .background(ShakeDetector {
                 guard shakeEnabled else { return }
-                isPresented = true
+                open()
             })
             .overlay {
                 if isEnabled, showFloatingBubble {
-                    FloatingDebugBubble(isPresented: $isPresented)
+                    FloatingDebugBubble(color: theme?.accent ?? .accentColor, action: open)
                 }
             }
-            .sheet(isPresented: $isPresented) {
-                AppVitalsConsoleView(stores: stores)
+            .sheet(isPresented: $isSheetPresented) {
+                AppVitalsConsoleView(stores: stores, theme: theme)
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
             }
+        #if os(iOS)
+            .fullScreenCover(isPresented: $isFullScreenPresented) {
+                AppVitalsConsoleView(stores: stores, theme: theme)
+            }
+        #endif
             .onReceive(NotificationCenter.default.publisher(for: AppVitalsNotification.openConsole)) { _ in
                 guard isEnabled else { return }
-                isPresented = true
+                open()
             }
     }
 }
 
 private struct FloatingDebugBubble: View {
-    @Binding var isPresented: Bool
+    let color: Color
+    let action: () -> Void
     @State private var position: CGSize = .zero
     @State private var dragStart: CGSize = .zero
 
     var body: some View {
-        Button {
-            isPresented = true
-        } label: {
+        Button(action: action) {
             Image(systemName: "ladybug.fill")
                 .font(.title2)
                 .foregroundStyle(.white)
                 .frame(width: 48, height: 48)
-                .background(Color.accentColor, in: Circle())
+                .background(color, in: Circle())
                 .shadow(color: .black.opacity(0.3), radius: 6, y: 3)
         }
+        .accessibilityLabel("Open AppVitals console")
         .offset(position)
         .gesture(
             DragGesture(minimumDistance: 4)

@@ -8,6 +8,7 @@ public struct AppVitalsStores: Sendable {
     public let memory: MemoryStore
     public let testRuns: TestRunStore
     public let sharedState: AppVitalsSharedState
+    public let webSockets: WebSocketStore
 
     public init(
         events: EventStore,
@@ -15,7 +16,8 @@ public struct AppVitalsStores: Sendable {
         crashContext: CrashContextStore,
         memory: MemoryStore = MemoryStore(),
         testRuns: TestRunStore = TestRunStore(),
-        sharedState: AppVitalsSharedState = AppVitalsSharedState()
+        sharedState: AppVitalsSharedState = AppVitalsSharedState(),
+        webSockets: WebSocketStore = WebSocketStore()
     ) {
         self.events = events
         self.network = network
@@ -23,6 +25,7 @@ public struct AppVitalsStores: Sendable {
         self.memory = memory
         self.testRuns = testRuns
         self.sharedState = sharedState
+        self.webSockets = webSockets
     }
 }
 

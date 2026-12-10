@@ -51,6 +51,22 @@ public enum AppVitals {
         }
     }
 
+    /// A WebSocket whose traffic shows up in the console. Call `resume()` to connect.
+    public static func webSocket(with url: URL, session: URLSession = .shared) -> AppVitalsWebSocket {
+        AppVitalsWebSocket(url: url, store: stores.webSockets, session: session)
+    }
+
+    /// Re-sends a captured request. Requires `isRequestReplayEnabled` (on in `.debug`).
+    @discardableResult
+    public static func replay(_ transactionID: UUID) async -> Bool {
+        await NetworkTracking.replay(transactionID, from: stores.network)
+    }
+
+    /// Simulates slow, lossy, or offline networks for intercepted requests; `nil` turns it off.
+    public static func setNetworkThrottle(_ throttle: NetworkThrottle?) {
+        NetworkTracking.throttle = throttle
+    }
+
     public static func markStartupComplete() {
         Task {
             await runtime.markStartupComplete()
