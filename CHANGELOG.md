@@ -2,6 +2,36 @@
 
 All notable changes to AppVitals are documented here.
 
+## [1.5.0]
+
+### Added
+
+- **GraphQL support** — operations are detected in POST bodies, batched requests, persisted queries, and GET URLs. The console shows the operation type and name, query, variables, and any `errors` returned with HTTP 200. Search matches operation names, and a "GraphQL Only" filter is available.
+- **Multipart request viewer** — parts are listed with name, file name, content type, size, and a text or image preview.
+- **WebSocket logs** — `AppVitals.webSocket(with:)` returns an `AppVitalsWebSocket` that records sent and received frames and connection events, shown under Network > WebSockets. `URLProtocol` cannot intercept WebSockets, so connections must be opened this way (or recorded manually through `WebSocketStore`).
+- **Request replay** — re-send a captured request from its detail screen or with `AppVitals.replay(_:)`. Non-GET requests ask for confirmation. Enabled by `isRequestReplayEnabled` (on in `.debug`).
+- **Network throttling** — Slow Wi-Fi, 3G, EDGE, Lossy, and Offline presets in the console, or any `NetworkThrottle` through `AppVitals.setNetworkThrottle(_:)`.
+- **Custom themes** — built-in System, Midnight, Ocean, and Color-blind Safe themes, plus your own `AppVitalsTheme`.
+- **Compact mode** — denser rows in the console.
+- **Tablet layout** — full-screen, three-column console on regular-width devices.
+- **Inspector animations** — for tab changes and new entries; disabled when Reduce Motion is on.
+- **Body redaction** — sensitive fields are hidden in JSON, form-encoded, multipart, and WebSocket payloads (`RedactionPolicy.redactedBodyFieldNames`).
+- **HAR export**, **Clear logs & network**, **Copy response body**, request errors in the detail screen, and links from Timeline rows to request details.
+- **Live console** — the console refreshes every second while open.
+- A privacy manifest for `AppVitalsUI`, which now stores the theme and compact-mode choice in `UserDefaults`.
+
+### Fixed
+
+- Request bodies of intercepted requests were never captured, because `URLSession` hands them to `URLProtocol` as a stream.
+- Requests made immediately after `start()` or `trackNetwork()` could go unrecorded.
+- A request is now recorded before its response reaches the caller, so test reports ending right after a call include it.
+- The latency chart now shows the newest 20 requests instead of the oldest.
+
+### Changed
+
+- Because bodies are now captured, they appear in the console, exports, and persisted crash context. Review `redactedBodyFieldNames` for your API.
+- `AppVitalsStores` gains `webSockets`; `NetworkTransaction` gains `replayOf`; `NetworkRequestSnapshot` gains `bodyByteCount`.
+
 ## [1.4.0]
 
 ### Added

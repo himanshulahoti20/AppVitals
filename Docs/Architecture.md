@@ -38,6 +38,10 @@ Advanced teams can directly instantiate `EventStore`, `NetworkTransactionStore`,
 
 `AppVitalsURLProtocol` intercepts HTTP(S) URLSession traffic. It records request snapshots before forwarding the request and records response/error snapshots after completion. It marks forwarded requests with an internal property to avoid recursion.
 
+GraphQL operations and multipart parts are derived from the stored body when needed, so nothing extra is stored. WebSocket tasks bypass `URLProtocol`; `AppVitalsWebSocket` wraps one and records into `WebSocketStore`.
+
+Replay originals live in `NetworkTransactionStore` beside the ring buffer, are evicted with their transaction, and are never encoded. Throttling is applied by the protocol itself: latency and failures before forwarding, bandwidth delay before delivery.
+
 Current support is URLSession-first. Alamofire support should be layered through an adapter target or extension that forwards request/response snapshots into `NetworkTransactionStore` without changing core storage contracts.
 
 ## UI

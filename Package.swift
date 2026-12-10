@@ -34,7 +34,8 @@ let package = Package(
         ),
         .target(
             name: "AppVitalsUI",
-            dependencies: ["AppVitalsCore", "AppVitalsStorage", "AppVitalsNetwork"]
+            dependencies: ["AppVitalsCore", "AppVitalsStorage", "AppVitalsNetwork"],
+            resources: [.process("PrivacyInfo.xcprivacy")]
         ),
         .target(
             name: "AppVitals",

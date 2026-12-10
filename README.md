@@ -38,7 +38,10 @@ struct ExampleApp: App {
 
 - URLSession inspection through `URLProtocol`
 - request method, URL, headers, request body, response body, status, duration, and error capture
-- cURL export and pretty JSON formatting
+- GraphQL operations and errors, multipart part viewer, and WebSocket logs
+- request replay and network throttling (slow, lossy, offline)
+- cURL and HAR export, pretty JSON formatting
+- themes, compact mode, and a three-column tablet layout
 - actor-backed event, network, and memory stores
 - app, navigation, warning, error, network, performance, and custom timeline events
 - SwiftUI debug console with Logs, Network, Errors, Timeline, Memory, and Tests tabs
@@ -83,6 +86,41 @@ For explicit URLSession configurations:
 ```swift
 let configuration = NetworkTracking.sessionConfiguration()
 let session = URLSession(configuration: configuration)
+```
+
+## Advanced Networking
+
+GraphQL and multipart requests are recognised automatically. WebSockets bypass `URLProtocol`, so open them through AppVitals to log them:
+
+```swift
+let socket = AppVitals.webSocket(with: url)
+await socket.resume()
+try await socket.send(.string("hello"))
+let reply = try await socket.receive()
+await socket.close()
+```
+
+Simulate bad networks from the console's **More** menu or from code. Only intercepted HTTP(S) requests are affected:
+
+```swift
+AppVitals.setNetworkThrottle(.threeG)   // also .slowWiFi, .edge, .lossy, .offline
+AppVitals.setNetworkThrottle(nil)
+```
+
+Replay a captured request from its detail screen, or with `await AppVitals.replay(transaction.id)`.
+
+Request bodies are read into memory so they can be recorded, which matters for very large uploads.
+
+## Themes
+
+Pick a built-in theme from the console, or supply your own:
+
+```swift
+RootView()
+    .appVitalsDebugOverlay(
+        stores: AppVitals.stores,
+        theme: AppVitalsTheme(name: "Brand", accent: .purple)
+    )
 ```
 
 ## Memory Monitoring
@@ -162,7 +200,9 @@ Reports include the test timeline (logs and API calls in order), failed requests
 
 ## Production Safety
 
-AppVitals defaults to bounded in-memory storage and redacts sensitive headers/query items such as authorization tokens, cookies, API keys, and passwords. Body capture is byte-limited by configuration.
+AppVitals defaults to bounded in-memory storage and redacts sensitive headers, query items, and body fields such as authorization tokens, cookies, API keys, and passwords. Body capture is byte-limited by configuration. Redaction matches field names, so a secret written inline in a GraphQL query or a free-text body is not hidden.
+
+Request replay keeps unredacted copies of captured requests in memory (never exported or written to disk). It is off by default and on in `.debug`.
 
 ## Documentation
 

@@ -47,6 +47,24 @@ struct DemoRootView: View {
                     .disabled(isLoadingSlowRequest)
 
                     Button {
+                        Task { await sendGraphQLQuery() }
+                    } label: {
+                        Label("GraphQL Query", systemImage: "point.3.connected.trianglepath.dotted")
+                    }
+
+                    Button {
+                        Task { await uploadMultipart() }
+                    } label: {
+                        Label("Multipart Upload", systemImage: "arrow.up.doc")
+                    }
+
+                    Button {
+                        Task { await echoOverWebSocket() }
+                    } label: {
+                        Label("WebSocket Echo", systemImage: "arrow.left.arrow.right")
+                    }
+
+                    Button {
                         Task { await runSampleTest() }
                     } label: {
                         Label("Run Sample Test", systemImage: "checklist")
@@ -116,6 +134,62 @@ struct DemoRootView: View {
         } catch {
             AppVitals.log(error.localizedDescription, category: .error, level: .error)
         }
+    }
+
+    private func sendGraphQLQuery() async {
+        guard let url = URL(string: "https://countries.trevorblades.com/") else { return }
+        let query = "query Country($code: ID!) { country(code: $code) { name capital } }"
+        let body: [String: Any] = ["query": query, "variables": ["code": "IN"]]
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        await send(request)
+    }
+
+    private func uploadMultipart() async {
+        guard let url = URL(string: "https://httpbin.org/post") else { return }
+        let boundary = "AppVitalsDemoBoundary"
+        let body = [
+            "--\(boundary)",
+            "Content-Disposition: form-data; name=\"title\"",
+            "",
+            "Holiday photo",
+            "--\(boundary)",
+            "Content-Disposition: form-data; name=\"file\"; filename=\"notes.txt\"",
+            "Content-Type: text/plain",
+            "",
+            "Taken in Goa.",
+            "--\(boundary)--",
+            "",
+        ].joined(separator: "\r\n")
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        request.httpBody = Data(body.utf8)
+        await send(request)
+    }
+
+    private func send(_ request: URLRequest) async {
+        do {
+            _ = try await URLSession.shared.data(for: request)
+        } catch {
+            AppVitals.log(error.localizedDescription, category: .error, level: .error)
+        }
+    }
+
+    private func echoOverWebSocket() async {
+        guard let url = URL(string: "wss://echo.websocket.org") else { return }
+        let socket = AppVitals.webSocket(with: url)
+        await socket.resume()
+        do {
+            try await socket.send(.string(#"{"message":"hello from AppVitals"}"#))
+            try await socket.receive()
+            try await socket.receive()
+        } catch {
+            AppVitals.log(error.localizedDescription, category: .error, level: .error)
+        }
+        await socket.close()
     }
 
     private func runSampleTest() async {

@@ -1,4 +1,5 @@
 import AppVitalsCore
+import AppVitalsNetwork
 import AppVitalsStorage
 import Foundation
 import Observation
@@ -41,12 +42,14 @@ public final class AppVitalsConsoleModel {
     public private(set) var streamStats: [StreamStats] = []
     public private(set) var viewRebuildStats: [ViewRebuildStats] = []
     public private(set) var testRuns: [TestRun] = []
+    public private(set) var webSockets: [WebSocketConnection] = []
     private var allEvents: [AppVitalsEvent] = []
 
     public var networkMethodFilter: String?
     public var networkStatusFilter: NetworkStatusFilter?
     public var isGroupedByHost: Bool = false
     public var showSlowOnly: Bool = false
+    public var showGraphQLOnly: Bool = false
 
     private let stores: AppVitalsStores
 
@@ -65,7 +68,7 @@ public final class AppVitalsConsoleModel {
         allEvents.filter { $0.level == .error || $0.category == .error }
     }
 
-    /// Transactions with method, status, and slow-only filters applied.
+    /// Transactions with method, status, slow-only, and GraphQL-only filters applied.
     public var filteredTransactions: [NetworkTransaction] {
         transactions.filter { tx in
             if let method = networkMethodFilter {
@@ -87,6 +90,9 @@ public final class AppVitalsConsoleModel {
             }
             if showSlowOnly {
                 guard let duration = tx.duration, duration > 2.0 else { return false }
+            }
+            if showGraphQLOnly {
+                guard !tx.request.graphQLOperations.isEmpty else { return false }
             }
             return true
         }
@@ -116,6 +122,7 @@ public final class AppVitalsConsoleModel {
         async let fetchedStreams = stores.memory.allStreamStats()
         async let fetchedRebuilds = stores.memory.allViewRebuildStats()
         async let fetchedRuns = stores.testRuns.all()
+        async let fetchedSockets = stores.webSockets.all()
         allEvents = await fetchedEvents
         transactions = await fetchedTransactions
         memorySnapshots = await fetchedSnapshots
@@ -123,6 +130,30 @@ public final class AppVitalsConsoleModel {
         streamStats = await fetchedStreams
         viewRebuildStats = await fetchedRebuilds
         testRuns = await fetchedRuns.reversed()
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        webSockets = await fetchedSockets.reversed().filter { connection in
+            query.isEmpty || connection.url.absoluteString.localizedCaseInsensitiveContains(query)
+                || connection.frames.contains { $0.text.localizedCaseInsensitiveContains(query) }
+        }
+    }
+
+    /// Removes captured logs, requests, and WebSocket traffic.
+    public func clear() async {
+        await stores.events.removeAll()
+        await stores.network.removeAll()
+        await stores.webSockets.removeAll()
+        await refresh()
+    }
+
+    public func canReplay(_ id: UUID) async -> Bool {
+        await stores.network.replayRequest(for: id) != nil
+    }
+
+    @discardableResult
+    public func replay(_ id: UUID) async -> Bool {
+        let sent = await NetworkTracking.replay(id, from: stores.network)
+        await refresh()
+        return sent
     }
 
     public func report(for run: TestRun) async -> TestReport? {
